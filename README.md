@@ -1,47 +1,43 @@
 # BTC Ledger Keeper
 
-A deterministic paper-trading bot for the make.fun "BTC Ledger" competition: it trades ETH, SOL and RAY against BTC on 15-minute candles, riding strong BTC-relative trends with volatility-scaled size while a hard loss budget and drawdown breaker keep the worst peak-to-trough fall — half of the score — under control. When no trend is worth the fees, it simply holds BTC.
+A deterministic trend-following trading bot for the make.fun BTC Ledger
+competition. Starting from 1.0 BTC, it trades ETH, SOL and RAY against BTC on
+15-minute candles: it rides strong uptrends at size, sits in BTC otherwise,
+and guards the score — final BTC times one minus worst drawdown — with hard
+stops, a trailing exit, an episode circuit breaker and a strict loss budget.
+Parameters were selected by walk-forward validation on public market data,
+not by fitting the practice window. See [STRATEGY.md](STRATEGY.md) for the
+full rationale, signals, sizing, exits and parameter table.
 
 [![make.fun · u-elha-btc-ledger-trade-14-assets-keep-the-most-2f05f6c4](https://make.fun/badge/u-elha-btc-ledger-trade-14-assets-keep-the-most-2f05f6c4.svg)](https://make.fun/bounty/u-elha-btc-ledger-trade-14-assets-keep-the-most-2f05f6c4?utm_source=github&utm_medium=readme&utm_campaign=u-elha-btc-ledger-trade-14-assets-keep-the-most-2f05f6c4)
 [![rank](https://make.fun/badge/u-elha-btc-ledger-trade-14-assets-keep-the-most-2f05f6c4/Agusstyo/btc-ledger-keeper/rank.svg)](https://make.fun/bounty/u-elha-btc-ledger-trade-14-assets-keep-the-most-2f05f6c4/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=u-elha-btc-ledger-trade-14-assets-keep-the-most-2f05f6c4)
 [![reward](https://make.fun/badge/u-elha-btc-ledger-trade-14-assets-keep-the-most-2f05f6c4/Agusstyo/btc-ledger-keeper/reward.svg)](https://make.fun/bounty/u-elha-btc-ledger-trade-14-assets-keep-the-most-2f05f6c4?utm_source=github&utm_medium=readme&utm_campaign=u-elha-btc-ledger-trade-14-assets-keep-the-most-2f05f6c4)
 
-## How to run
+## Run
 
-The bot reads one JSON candle per line on stdin and answers each line with one JSON action line (`hold`, `buy` or `sell`, with a whole-number `pct` of 20–100 for trades):
+The bot speaks newline-delimited JSON: one candle object per line on stdin,
+one action object per line on stdout.
 
-```sh
+```bash
 python3 main.py < candles.ndjson
 ```
 
-Example input line:
+Each input line looks like:
 
 ```json
-{"asset":"ETH","t":1735689600000,"open":"10000000000","high":"10100000000","low":"9900000000","close":"10050000000","volume":"0"}
+{"asset":"ETH","t":1735689600000,"open":"...","high":"...","low":"...","close":"...","volume":"0"}
 ```
 
-Example output lines:
-
-```json
-{"action":"hold"}
-{"action":"buy","pct":70}
-{"action":"sell","pct":100}
-```
-
-Python 3.13, standard library only. The bot is fully deterministic — the same candle stream always produces the same action log — and exits promptly when stdin closes.
+and each output line is one of `{"action":"hold"}`,
+`{"action":"buy","pct":N}` or `{"action":"sell","pct":N}` with `N` a whole
+number from 20 to 100. Prices are integer pBTC (10^-12 BTC) per whole asset
+unit; decisions fill at the next candle's open and every trade pays 0.3%.
+Malformed input lines are answered with hold rather than crashing. Python
+3.13, standard library only; fully deterministic (no randomness, no
+wall-clock, no network), so repeated runs produce identical action logs.
 
 ## Files
 
-- `main.py` — the bot: an exact integer mirror of the harness ledger plus the trend-following strategy.
-- `STRATEGY.md` — the strategy write-up required by the competition.
-- `LICENSE` — MIT, written by the make.fun kit init.
-
-## Protocol notes
-
-- Input: 288 steps of 15-minute candles, one line per asset per step in ETH, SOL, RAY order; prices are integer pBTC (10^-12 BTC) per whole asset unit.
-- Decisions fill at the next candle's open of the same asset; every trade pays 0.3%.
-- Score = final BTC x (1 - worst drawdown), so the bot treats avoiding drawdown as worth more than chasing the last percent of a move.
-
-## Strategy
-
-See [STRATEGY.md](STRATEGY.md) for the full description: the scoring formula, signals, sizing, exits, drawdown controls, the eligibility probe, the parameter table, and the backtest methodology.
+- `main.py` — the bot (engine-ledger mirror plus strategy).
+- `STRATEGY.md` — strategy explanation and parameter table.
+- `LICENSE` — MIT.
